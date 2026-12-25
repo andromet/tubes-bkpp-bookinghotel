@@ -33,12 +33,13 @@ type PricingRules struct {
 }
 
 type BookingInput struct {
-	GuestName string
-	Room      Room
-	RoomCount int
-	Guests    int
-	CheckIn   time.Time
-	CheckOut  time.Time
+	GuestName     string
+	Room          Room
+	RoomCount     int
+	Guests        int
+	CheckIn       time.Time
+	CheckOut      time.Time
+	SelectedAddon []Addon
 }
 
 type StaySummary struct {
@@ -92,6 +93,53 @@ func readDate(reader *bufio.Reader, prompt string) time.Time {
 			return t
 		}
 		fmt.Println("Format tanggal salah. Gunakan format YYYY-MM-DD (contoh: 2026-12-25).")
+	}
+}
+
+func readAddons(reader *bufio.Reader, addons []Addon) []Addon {
+	fmt.Println("\nPilih Fasilitas Tambahan (pisahkan dengan koma, contoh: 1,2)")
+	fmt.Println("Tekan Enter langsung jika tidak memilih fasilitas tambahan.")
+
+	for {
+		input := readLine(reader, "ID Add-ons (1-3 / kosong)      : ")
+		if input == "" {
+			return nil
+		}
+
+		parts := strings.Split(input, ",")
+		selected := []Addon{}
+		seen := map[string]bool{}
+		valid := true
+
+		for _, p := range parts {
+			id := strings.TrimSpace(p)
+			if id == "" {
+				continue
+			}
+			if seen[id] {
+				continue
+			}
+
+			found := false
+			for _, a := range addons {
+				if a.ID == id {
+					selected = append(selected, a)
+					seen[id] = true
+					found = true
+					break
+				}
+			}
+
+			if !found {
+				fmt.Printf("ID add-on '%s' tidak ditemukan. Pilih antara 1 sampai 3.\n", id)
+				valid = false
+				break
+			}
+		}
+
+		if valid {
+			return selected
+		}
 	}
 }
 
@@ -187,25 +235,39 @@ func main() {
 		fmt.Println("Tanggal check-out harus setelah tanggal check-in.")
 	}
 
+	selectedAddons := readAddons(reader, addons)
+
 	booking := BookingInput{
-		GuestName: guestName,
-		Room:      selectedRoom,
-		RoomCount: roomCount,
-		Guests:    guests,
-		CheckIn:   checkIn,
-		CheckOut:  checkOut,
+		GuestName:     guestName,
+		Room:          selectedRoom,
+		RoomCount:     roomCount,
+		Guests:        guests,
+		CheckIn:       checkIn,
+		CheckOut:      checkOut,
+		SelectedAddon: selectedAddons,
 	}
 
 	stay := analyzeStay(booking.CheckIn, booking.CheckOut)
 
 	fmt.Println("\n--- RINGKASAN RESERVASI SEMENTARA ---")
-	fmt.Printf("Nama Tamu       : %s\n", booking.GuestName)
-	fmt.Printf("Tipe Kamar      : %s (%s / malam)\n", booking.Room.Name, formatIDR(booking.Room.Price))
-	fmt.Printf("Jumlah Kamar    : %d kamar\n", booking.RoomCount)
-	fmt.Printf("Jumlah Tamu     : %d orang\n", booking.Guests)
-	fmt.Printf("Check-in        : %s\n", booking.CheckIn.Format("02 Jan 2006"))
-	fmt.Printf("Check-out       : %s\n", booking.CheckOut.Format("02 Jan 2006"))
-	fmt.Printf("Total Malam     : %d malam\n", stay.Nights)
-	fmt.Printf("Malam Akhir Pekan: %d malam\n", stay.WeekendNights)
-	fmt.Printf("Malam Musim Ramai: %d malam\n", stay.PeakNights)
+	fmt.Printf("Nama Tamu         : %s\n", booking.GuestName)
+	fmt.Printf("Tipe Kamar        : %s (%s / malam)\n", booking.Room.Name, formatIDR(booking.Room.Price))
+	fmt.Printf("Jumlah Kamar      : %d kamar\n", booking.RoomCount)
+	fmt.Printf("Jumlah Tamu       : %d orang\n", booking.Guests)
+	fmt.Printf("Check-in          : %s\n", booking.CheckIn.Format("02 Jan 2006"))
+	fmt.Printf("Check-out         : %s\n", booking.CheckOut.Format("02 Jan 2006"))
+	fmt.Printf("Total Malam       : %d malam\n", stay.Nights)
+	fmt.Printf("Malam Akhir Pekan : %d malam\n", stay.WeekendNights)
+	fmt.Printf("Malam Musim Ramai : %d malam\n", stay.PeakNights)
+
+	fmt.Print("Add-ons Dipilih   : ")
+	if len(booking.SelectedAddon) == 0 {
+		fmt.Println("-")
+	} else {
+		var names []string
+		for _, a := range booking.SelectedAddon {
+			names = append(names, a.Name)
+		}
+		fmt.Println(strings.Join(names, ", "))
+	}
 }
